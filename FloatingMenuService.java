@@ -25,6 +25,7 @@ import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
@@ -59,7 +60,9 @@ public class FloatingMenuService extends Service {
     private ToneGenerator tone;
     private boolean soundOn = true;
     private TextView header, hud;
-    private LinearLayout tabBar, content;
+    private LinearLayout tabBar, content, panelBox;
+    private ScrollView menuScroll;
+    private int menuSize;
     private GradientDrawable panelBg, headerBg;
     private WindowManager.LayoutParams pParams;
     private FrameLayout.LayoutParams xParams, hParams;
@@ -116,7 +119,12 @@ public class FloatingMenuService extends Service {
         startTime = SystemClock.elapsedRealtime();
         panelX = dp(12);
         panelY = dp(80);
+        menuSize = sp.getInt("menu_size", 100);
+        menuSize = Math.max(80, Math.min(130, menuSize));
         th = Themes.get(this);
+        soundOn = sp.getBoolean("sound", true);
+        try { tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 18); }
+        catch (Exception ignored) { tone = null; }
         startAsForeground();
         try {
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -153,7 +161,7 @@ public class FloatingMenuService extends Service {
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, channel) : new Notification.Builder(this);
-        b.setContentTitle("INSURACE CHEAT")
+        b.setContentTitle("INSURACE OXIDE")
             .setContentText("Плавающее окно запущено")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true);
@@ -199,7 +207,7 @@ public class FloatingMenuService extends Service {
 
     private void playUiSound() {
         if (soundOn && tone != null) {
-            try { tone.startTone(ToneGenerator.TONE_PROP_BEEP, 45); } catch (Exception ignored) {}
+            try { tone.startTone(ToneGenerator.TONE_PROP_BEEP, 28); } catch (Exception ignored) {}
         }
     }
 
@@ -414,6 +422,7 @@ public class FloatingMenuService extends Service {
             @Override public void onClick(View v) {
                 st[0] = !st[0];
                 playUiSound();
+                try { t.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); } catch (Exception ignored) {}
                 sp.edit().putBoolean(key, st[0]).apply();
                 paint.run();
                 if (after != null) after.run();
@@ -466,7 +475,11 @@ public class FloatingMenuService extends Service {
         lp.setMargins(0, dp(4), 0, dp(4));
         t.setLayoutParams(lp);
         t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { playUiSound(); r.run(); }
+            @Override public void onClick(View v) {
+                playUiSound();
+                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); } catch (Exception ignored) {}
+                r.run();
+            }
         });
         return t;
     }
@@ -500,6 +513,7 @@ public class FloatingMenuService extends Service {
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     tab = idx;
+                    playUiSound();
                     buildTabs();
                     buildContent();
                 }
@@ -668,6 +682,25 @@ public class FloatingMenuService extends Service {
 
     private void buildMisc() {
         content.addView(item("НАСТРОЙКИ МЕНЮ", 11, th[Themes.MUTED], true));
+        content.addView(item("Размер меню: " + menuSize + "%", 12, th[Themes.TEXT], true));
+        SeekBar sizeBar = new SeekBar(this);
+        sizeBar.setMax(50);
+        sizeBar.setProgress(menuSize - 80);
+        sizeBar.setProgressTintList(android.content.res.ColorStateList.valueOf(th[Themes.ACCENT]));
+        sizeBar.setThumbTintList(android.content.res.ColorStateList.valueOf(th[Themes.ACCENT]));
+        sizeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                menuSize = 80 + progress;
+                sp.edit().putInt("menu_size", menuSize).apply();
+                View first = content.getChildAt(1);
+                if (first instanceof TextView) ((TextView) first).setText("Размер меню: " + menuSize + "%");
+                applyMenuSize();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        content.addView(sizeBar);
         content.addView(button("Стиль меню: " + Themes.STYLE_NAMES[Themes.styleIndex(this)] + "  ›", new Runnable() {
             @Override public void run() { Themes.nextStyle(FloatingMenuService.this); rebuildPanel(); }
         }));
@@ -679,7 +712,7 @@ public class FloatingMenuService extends Service {
             @Override public void run() { soundOn = sp.getBoolean("sound", true); }
         }));
         content.addView(item("ИНФО", 11, th[Themes.MUTED], true));
-        content.addView(item("INSURACE CHEAT 5.0", 14, th[Themes.ACCENT], true));
+        content.addView(item("INSURACE OXIDE 5.4", 14, th[Themes.ACCENT], true));
         content.addView(item("Создатель: @KREFAUND (Telegram)\nПокупка ключей у него.", 12, th[Themes.TEXT], false));
         content.addView(button("Открыть Telegram  @KREFAUND", new Runnable() {
             @Override public void run() {
@@ -700,17 +733,24 @@ public class FloatingMenuService extends Service {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(8), dp(8), dp(8), dp(8));
         box.setElevation(dp(12));
-        box.setMinimumWidth(dp(280));
-        panelBg = bg(th[Themes.PANEL], 20);
+        box.setMinimumWidth(dp(280 * menuSize / 100));
+        panelBg = bg(th[Themes.PANEL], 22);
+        panelBg.setStroke(dp(1), (th[Themes.ACCENT] & 0x00FFFFFF) | 0x99000000);
         box.setBackground(panelBg);
+        panelBox = box;
 
-        header = item("✦  INSURACE  •  BETA  ▾", 14, Color.WHITE, true);
+        header = item("✦  INSURACE OXIDE  •  BETA  ▾", 14, Color.WHITE, true);
+        header.setLetterSpacing(0.045f);
+        header.setMinHeight(dp(44));
         headerBg = bg(th[Themes.BG], 10);
         headerBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         headerBg.setColors(new int[]{th[Themes.ACCENT], th[Themes.PANEL]});
         header.setBackground(headerBg);
         header.setElevation(dp(5));
         box.addView(header);
+        TextView subtitle = item("VISUAL CONTROL  ·  ANDROID", 9, th[Themes.MUTED], true);
+        subtitle.setPadding(dp(10), dp(4), dp(8), dp(5));
+        box.addView(subtitle);
 
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
@@ -722,10 +762,11 @@ public class FloatingMenuService extends Service {
         b.addView(tabBar);
 
         ScrollView sv = new ScrollView(this);
+        menuScroll = sv;
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         sv.addView(content);
-        b.addView(sv, new LinearLayout.LayoutParams(-1, dp(340)));
+        b.addView(sv, new LinearLayout.LayoutParams(-1, dp(340 * menuSize / 100)));
         buildTabs();
         buildContent();
 
@@ -783,15 +824,40 @@ public class FloatingMenuService extends Service {
             }
         });
         wm.addView(panel, pParams);
+        applyMenuSize();
         applyThemeDynamics();
         body.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        header.setText(expanded ? "✦  INSURACE  •  BETA  ▾" : "✦  INSURACE  •  BETA  ▸");
+        header.setText(expanded ? "✦  INSURACE OXIDE  •  BETA  ▾" : "✦  INSURACE OXIDE  •  BETA  ▸");
+    }
+
+    private void applyMenuSize() {
+        if (panelBox == null || menuScroll == null) return;
+        int width = dp(280 * menuSize / 100);
+        int height = dp(340 * menuSize / 100);
+        panelBox.setMinimumWidth(width);
+        if (pParams != null) pParams.width = width;
+        ViewGroup.LayoutParams lp = menuScroll.getLayoutParams();
+        if (lp != null) {
+            lp.height = height;
+            menuScroll.setLayoutParams(lp);
+        }
+        try {
+            if (panel != null && panel.isAttachedToWindow()) wm.updateViewLayout(panel, pParams);
+        } catch (Exception ignored) {}
     }
 
     private void toggleBody() {
         expanded = !expanded;
-        body.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        header.setText(expanded ? "✦  INSURACE  •  BETA  ▾" : "✦  INSURACE  •  BETA  ▸");
+        if (expanded) {
+            body.setAlpha(0f);
+            body.setVisibility(View.VISIBLE);
+            body.animate().alpha(1f).setDuration(160).start();
+        } else {
+            body.animate().alpha(0f).setDuration(110).withEndAction(new Runnable() {
+                @Override public void run() { if (!expanded) body.setVisibility(View.GONE); }
+            }).start();
+        }
+        header.setText(expanded ? "✦  INSURACE OXIDE  •  BETA  ▾" : "✦  INSURACE OXIDE  •  BETA  ▸");
         updateSkeletonPreview();
         playUiSound();
         try { wm.updateViewLayout(panel, pParams); } catch (Exception ignored) {}

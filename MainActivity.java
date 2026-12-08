@@ -173,22 +173,21 @@ public class MainActivity extends Activity {
     }
 
     private void shopCard(LinearLayout root) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(label("✦ ПОКУПКА КЛЮЧЕЙ", 15, th[Themes.ACCENT], true));
-        box.addView(label("Создатель в Telegram: " + TG, 14, th[Themes.TEXT], true));
-        box.addView(label("Ключи на 1 день. Пиши в личные сообщения.", 11, th[Themes.MUTED], false));
-        Button open = button("Написать " + TG);
+        card(root, label("✦ ПОКУПКА КЛЮЧЕЙ", 15, th[Themes.ACCENT], true));
+        card(root, label("Создатель в Telegram: " + TG
+            + "\\nКлючи на 1 день. Пиши в личные сообщения.", 13, th[Themes.TEXT], false));
+
+        Button open = button("ОТКРЫТЬ TELEGRAM  •  " + TG);
         open.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openTelegram(); }
         });
-        box.addView(open);
-        Button copy = button("Скопировать " + TG);
+        card(root, open);
+
+        Button copy = button("СКОПИРОВАТЬ TELEGRAM  •  " + TG);
         copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { copyTelegram(); }
         });
-        box.addView(copy);
-        card(root, box);
+        card(root, copy);
     }
 
     private boolean active() {
@@ -197,10 +196,10 @@ public class MainActivity extends Activity {
 
     private void showHome() {
         LinearLayout root = base();
-        TextView title = label("INSURACE CHEAT", 25, th[Themes.TEXT], true);
+        TextView title = label("INSURACE OXIDE", 25, th[Themes.TEXT], true);
         title.setLetterSpacing(0.06f);
         root.addView(title);
-        root.addView(label("MOBILE CONTROL PANEL  •  BUILD 5.0  •  " + TG, 10, th[Themes.MUTED], false));
+        root.addView(label("MOBILE CONTROL PANEL  •  BUILD 5.2", 10, th[Themes.MUTED], false));
 
         String info;
         if (active()) {
@@ -213,7 +212,6 @@ public class MainActivity extends Activity {
             info = "● ТРЕБУЕТСЯ АКТИВАЦИЯ\nВведи ключ, чтобы открыть запуск.";
         }
         card(root, label(info, 14, active() ? th[Themes.ACCENT] : th[Themes.TEXT], true));
-        shopCard(root);
 
         Button launch = button("Запустить");
         launch.setOnClickListener(new View.OnClickListener() {
@@ -260,6 +258,9 @@ public class MainActivity extends Activity {
             }
         });
         card(root, stop);
+
+        // Telegram purchase/contact actions are deliberately separated and anchored at the bottom.
+        shopCard(root);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(th[Themes.BG]);
